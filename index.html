@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>David's Trucking Invoice App</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #cbd5e1;
+      --brand: #0f172a;
+      --accent: #fef3c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .page { max-width: 1400px; margin: 0 auto; padding: 16px; }
+    .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+    .section { padding: 20px; }
+    h1, h2, h3, p { margin: 0; }
+    h2 { font-size: 22px; margin-bottom: 10px; }
+    h3 { font-size: 18px; margin-bottom: 12px; }
+    .muted { color: var(--muted); }
+    .fields-3, .fields-2, .fields-4, .items-row {
+      display: grid; gap: 12px;
+    }
+    .fields-3 { grid-template-columns: repeat(3, 1fr); }
+    .fields-2 { grid-template-columns: repeat(2, 1fr); }
+    .fields-4 { grid-template-columns: repeat(4, 1fr); }
+    .items-row { grid-template-columns: 4fr 1fr 1fr 1.2fr auto; align-items: end; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input, textarea, button, select {
+      width: 100%;
+      font: inherit;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: white;
+      color: var(--ink);
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
+    }
+    .toolbar button, .mini-btn {
+      width: auto; cursor: pointer; font-weight: 600;
+      background: white;
+    }
+    .primary {
+      background: var(--brand); color: white; border-color: var(--brand);
+    }
+    .danger { color: #991b1b; }
+    .divider { height: 1px; background: var(--line); margin: 18px 0; }
+    .invoice-head {
+      background: var(--brand); color: white; padding: 26px;
+    }
+    .invoice-head-top {
+      display: flex; justify-content: space-between; gap: 18px; align-items: flex-start;
+    }
+    .logo-box {
+      width: 68px; height: 68px; border-radius: 18px; background: var(--accent);
+      color: var(--ink); display: grid; place-items: center; font-size: 28px; font-weight: 700;
+      flex: 0 0 auto;
+    }
+    .brand-line { display: flex; gap: 14px; align-items: center; }
+    .verse { font-size: 12px; color: #cbd5e1; margin-top: 12px; max-width: 600px; }
+    .pill-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      width: auto; border-radius: 999px; padding: 8px 12px; cursor: pointer;
+      background: white; border: 1px solid var(--line);
+    }
+    .invoice-body { padding: 24px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .box {
+      border: 1px solid var(--line); border-radius: 18px; padding: 16px;
+    }
+    .box-title {
+      text-transform: uppercase; letter-spacing: 0.15em; font-size: 11px; color: var(--muted); margin-bottom: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 14px; border-top: 1px solid var(--line); text-align: left; }
+    thead th { background: #f1f5f9; color: var(--muted); border-top: 0; }
+    td.num, th.num { text-align: right; }
+    .totals {
+      background: #f8fafc;
+    }
+    .status {
+      font-size: 13px; color: var(--muted); margin: 8px 0 0;
+    }
+    .small { font-size: 12px; color: var(--muted); }
+    .hide-print { display: block; }
+    .show-print { display: block; }
+    @media (max-width: 980px) {
+      .grid, .two-col, .fields-3, .fields-2, .fields-4, .items-row { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body { background: white; }
+      .hide-print { display: none !important; }
+      .page { padding: 0; max-width: none; }
+      .grid { display: block; }
+      .card { border: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="grid">
+      <div class="card hide-print">
+        <div class="section">
+          <h2>Invoice Builder</h2>
+          <p class="muted" style="margin-bottom:16px;">Create, save, print, and reload invoices in one place.</p>
+
+          <div class="toolbar">
+            <button class="primary" onclick="saveInvoice()">Save Invoice</button>
+            <button onclick="downloadData()">Download Data</button>
+            <button onclick="downloadPdf()">Download / Print PDF</button>
+            <button onclick="document.getElementById('fileInput').click()">Upload Invoice File</button>
+            <input id="fileInput" type="file" accept=".txt,.json,.pdf" style="display:none" onchange="handleUpload(event)" />
+          </div>
+          <div id="status" class="status"></div>
+
+          <div id="savedWrap" style="margin-top:14px;">
+            <label>Saved Invoices</label>
+            <div id="savedList" class="pill-list"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="fields-3">
+            <div><label>Invoice #</label><input id="invoiceNumber"></div>
+            <div><label>Invoice Date</label><input id="invoiceDate" type="date"></div>
+            <div><label>Due Date</label><input id="dueDate" type="date"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <h3>Your Company</h3>
+          <div class="fields-2">
+            <div><label>Company Name</label><input id="companyName"></div>
+            <div><label>Email</label><input id="companyEmail"></div>
+            <div><label>Phone</label><input id="companyPhone"></div>
+            <div><label>Address</label><input id="companyAddress"></div>
+            <div><label>MC Number</label><input id="companyMc"></div>
+            <div><label>DOT Number</label><input id="companyDot"></div>
+            <div><label>Tagline</label><input id="companyTagline"></div>
+            <div><label>Bible Verse</label><input id="companyVerse"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <h3>Bill To</h3>
+          <div class="fields-2">
+            <div><label>Contact Name</label><input id="billName"></div>
+            <div><label>Company</label><input id="billCompany"></div>
+            <div><label>Email</label><input id="billEmail"></div>
+            <div><label>Phone</label><input id="billPhone"></div>
+            <div style="grid-column: 1 / -1;"><label>Billing Address</label><input id="billAddress"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <h3>Load / Shipment Details</h3>
+          <div class="fields-2">
+            <div><label>Load Number</label><input id="loadNumber"></div>
+            <div><label>Pickup Location</label><input id="pickupLocation"></div>
+            <div><label>Delivery Location</label><input id="deliveryLocation"></div>
+            <div><label>Pickup Date</label><input id="pickupDate" type="date"></div>
+            <div><label>Delivery Date</label><input id="deliveryDate" type="date"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+            <h3 style="margin:0;">Invoice Items</h3>
+            <button class="mini-btn" onclick="addItem()">Add Item</button>
+          </div>
+          <div id="items"></div>
+
+          <div class="divider"></div>
+
+          <div>
+            <label>Payment Terms</label>
+            <input id="paymentTerms" placeholder="Example: Net 30">
+          </div>
+          <div style="margin-top:12px;" class="fields-2">
+            <div>
+              <label>Paid Amount</label>
+              <input id="paidAmount" type="number" min="0" step="0.01" placeholder="0.00">
+            </div>
+            <div>
+              <label>Payment Method</label>
+              <input id="paymentMethod" placeholder="ACH, check, wire, etc.">
+            </div>
+          </div>
+          <div style="margin-top:12px;">
+            <label>Notes</label>
+            <textarea id="notes"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="printArea">
+        <div class="invoice-head">
+          <div class="invoice-head-top">
+            <div>
+              <div class="brand-line">
+                <div class="logo-box">✝</div>
+                <div>
+                  <div style="font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:#cbd5e1;">Invoice</div>
+                  <div id="previewCompanyName" style="font-size:34px;font-weight:700;margin-top:6px;">David's Trucking</div>
+                  <div id="previewTagline" style="font-size:14px;color:#fde68a;margin-top:4px;">The House of Servants</div>
+                </div>
+              </div>
+              <div style="margin-top:16px;font-size:14px;line-height:1.6;color:#e2e8f0;">
+                <div id="previewCompanyAddress"></div>
+                <div id="previewCompanyEmail"></div>
+                <div id="previewCompanyPhone"></div>
+                <div id="previewCompanyReg"></div>
+              </div>
+              <div id="previewVerse" class="verse"></div>
+            </div>
+            <div style="text-align:right;font-size:14px;line-height:1.8;color:#e2e8f0;">
+              <div style="color:#cbd5e1;">Invoice Number</div>
+              <div id="previewInvoiceNumber" style="font-size:24px;font-weight:700;color:white;"></div>
+              <div style="margin-top:12px;">Invoice Date: <span id="previewInvoiceDate"></span></div>
+              <div>Due Date: <span id="previewDueDate"></span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="invoice-body">
+          <div class="two-col">
+            <div class="box">
+              <div class="box-title">Bill To</div>
+              <div id="previewBillCompany" style="font-size:18px;font-weight:700;margin-bottom:6px;"></div>
+              <div id="previewBillName"></div>
+              <div id="previewBillAddress"></div>
+              <div id="previewBillEmail"></div>
+              <div id="previewBillPhone"></div>
+            </div>
+
+            <div class="box">
+              <div class="box-title">Shipment Details</div>
+              <div><strong>Load #:</strong> <span id="previewLoadNumber"></span></div>
+              <div><strong>Pickup:</strong> <span id="previewPickupLocation"></span></div>
+              <div><strong>Delivery:</strong> <span id="previewDeliveryLocation"></span></div>
+              <div><strong>Pickup Date:</strong> <span id="previewPickupDate"></span></div>
+              <div><strong>Delivery Date:</strong> <span id="previewDeliveryDate"></span></div>
+            </div>
+          </div>
+
+          <div class="box" style="margin-top:18px;padding:0;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Description</th>
+                  <th class="num">Qty</th>
+                  <th class="num">Rate</th>
+                  <th class="num">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="previewItems"></tbody>
+            </table>
+          </div>
+
+          <div class="two-col" style="margin-top:18px;">
+            <div class="box">
+              <div class="box-title">Notes</div>
+              <div id="previewNotes" style="white-space:pre-wrap;"></div>
+              <div id="previewImported" class="small" style="margin-top:12px;white-space:pre-wrap;"></div>
+              <div style="margin-top:14px;"><strong>Payment Terms:</strong> <span id="previewTerms"></span></div>
+            </div>
+
+            <div class="box totals">
+              <div style="display:flex;justify-content:space-between;padding:6px 0;">
+                <span class="muted">Subtotal</span><strong id="previewSubtotal"></strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;">
+                <span class="muted">Paid</span><strong id="previewPaid"></strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;">
+                <span class="muted">Balance</span><strong id="previewBalance"></strong>
+              </div>
+              <div id="hintRow" style="display:none;justify-content:space-between;padding:6px 0;">
+                <span class="muted">Imported Total Hint</span><strong id="previewHint"></strong>
+              </div>
+              <hr style="border:none;border-top:1px solid var(--line);margin:12px 0;">
+              <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:20px;">
+                <strong>Total Due</strong><strong id="previewTotal"></strong>
+              </div>
+              <div style="margin-top:8px;"><span class="muted">Status:</span> <strong id="previewStatus">Unpaid</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+const STORAGE_KEY = "invoice-system-saved-invoices-v1";
+
+const defaultCompany = {
+  companyName: "David’s Trucking",
+  email: "david.cruz323@yahoo.com",
+  phone: "909-561-1600",
+  address: "17361 Birchtree St, Fontana, CA 92337",
+  mcNumber: "MC #425519",
+  dotNumber: "USDOT #1007772",
+  tagline: "The House of Servants",
+  verse: "Whatever you do, work at it with all your heart. — Colossians 3:23"
+};
+
+let invoice = {
+  invoiceNumber: "286-24",
+  invoiceDate: "2026-04-12",
+  dueDate: "",
+  company: { ...defaultCompany },
+  billTo: {
+    name: "",
+    company: "Arizona Sky Produce",
+    email: "",
+    phone: "",
+    address: "56 Avery Ave, Rio Rico, AZ 85648"
+  },
+  shipment: {
+    loadNumber: "21880 / 21869",
+    pickupLocation: "Rio Rico, AZ",
+    deliveryLocation: "Los Angeles, CA / Montebello, CA",
+    pickupDate: "2026-04-06",
+    deliveryDate: "2026-04-11"
+  },
+  items: [
+    { description: "Load 1 Freight", quantity: 1, rate: 720 },
+    { description: "Load 2 Freight", quantity: 1, rate: 360 }
+  ],
+  notes: "PO# 21880 (3 pallets) + PO# 21869 (6 pallets). Includes additional pallet charges.",
+  paymentTerms: "",
+  paidAmount: 0,
+  paymentMethod: "",
+  importedSourceText: "",
+  importedTotalHint: 0
+};
+
+function money(value) {
+  const num = Number(value) || 0;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(num);
+}
+
+function setStatus(text) {
+  document.getElementById("status").textContent = text || "";
+}
+
+function bindBasics() {
+  const map = {
+    invoiceNumber: ["invoiceNumber"],
+    invoiceDate: ["invoiceDate"],
+    dueDate: ["dueDate"],
+    companyName: ["company", "companyName"],
+    companyEmail: ["company", "email"],
+    companyPhone: ["company", "phone"],
+    companyAddress: ["company", "address"],
+    companyMc: ["company", "mcNumber"],
+    companyDot: ["company", "dotNumber"],
+    companyTagline: ["company", "tagline"],
+    companyVerse: ["company", "verse"],
+    billName: ["billTo", "name"],
+    billCompany: ["billTo", "company"],
+    billEmail: ["billTo", "email"],
+    billPhone: ["billTo", "phone"],
+    billAddress: ["billTo", "address"],
+    loadNumber: ["shipment", "loadNumber"],
+    pickupLocation: ["shipment", "pickupLocation"],
+    deliveryLocation: ["shipment", "deliveryLocation"],
+    pickupDate: ["shipment", "pickupDate"],
+    deliveryDate: ["shipment", "deliveryDate"],
+    paymentTerms: ["paymentTerms"],
+    paidAmount: ["paidAmount"],
+    paymentMethod: ["paymentMethod"],
+    notes: ["notes"]
+  };
+
+  Object.entries(map).forEach(([id, path]) => {
+    const el = document.getElementById(id);
+    el.addEventListener("input", () => {
+      if (path.length === 1) invoice[path[0]] = el.value;
+      else invoice[path[0]][path[1]] = el.value;
+      renderPreview();
+    });
+  });
+}
+
+function syncInputs() {
+  document.getElementById("invoiceNumber").value = invoice.invoiceNumber || "";
+  document.getElementById("invoiceDate").value = invoice.invoiceDate || "";
+  document.getElementById("dueDate").value = invoice.dueDate || "";
+  document.getElementById("companyName").value = invoice.company.companyName || "";
+  document.getElementById("companyEmail").value = invoice.company.email || "";
+  document.getElementById("companyPhone").value = invoice.company.phone || "";
+  document.getElementById("companyAddress").value = invoice.company.address || "";
+  document.getElementById("companyMc").value = invoice.company.mcNumber || "";
+  document.getElementById("companyDot").value = invoice.company.dotNumber || "";
+  document.getElementById("companyTagline").value = invoice.company.tagline || "";
+  document.getElementById("companyVerse").value = invoice.company.verse || "";
+  document.getElementById("billName").value = invoice.billTo.name || "";
+  document.getElementById("billCompany").value = invoice.billTo.company || "";
+  document.getElementById("billEmail").value = invoice.billTo.email || "";
+  document.getElementById("billPhone").value = invoice.billTo.phone || "";
+  document.getElementById("billAddress").value = invoice.billTo.address || "";
+  document.getElementById("loadNumber").value = invoice.shipment.loadNumber || "";
+  document.getElementById("pickupLocation").value = invoice.shipment.pickupLocation || "";
+  document.getElementById("deliveryLocation").value = invoice.shipment.deliveryLocation || "";
+  document.getElementById("pickupDate").value = invoice.shipment.pickupDate || "";
+  document.getElementById("deliveryDate").value = invoice.shipment.deliveryDate || "";
+  document.getElementById("paymentTerms").value = invoice.paymentTerms || "";
+  document.getElementById("paidAmount").value = Number(invoice.paidAmount) || 0;
+  document.getElementById("paymentMethod").value = invoice.paymentMethod || "";
+  document.getElementById("notes").value = invoice.notes || "";
+}
+
+function renderItemsEditor() {
+  const wrap = document.getElementById("items");
+  wrap.innerHTML = "";
+  invoice.items.forEach((item, index) => {
+    const row = document.createElement("div");
+    row.className = "items-row";
+    row.style.marginBottom = "10px";
+    row.innerHTML = `
+      <div><label>Description</label><input value="${escapeHtml(item.description || "")}" data-kind="description" data-index="${index}"></div>
+      <div><label>Qty</label><input type="number" min="0" step="1" value="${Number(item.quantity) || 0}" data-kind="quantity" data-index="${index}"></div>
+      <div><label>Rate</label><input type="number" min="0" step="0.01" value="${Number(item.rate) || 0}" data-kind="rate" data-index="${index}"></div>
+      <div><label>Total</label><input disabled value="${money((Number(item.quantity)||0)*(Number(item.rate)||0))}"></div>
+      <div><button class="danger" onclick="removeItem(${index})">Remove</button></div>
+    `;
+    wrap.appendChild(row);
+  });
+
+  wrap.querySelectorAll("input[data-kind]").forEach((el) => {
+    el.addEventListener("input", () => {
+      const i = Number(el.dataset.index);
+      const kind = el.dataset.kind;
+      invoice.items[i][kind] = kind === "description" ? el.value : Number(el.value);
+      renderItemsEditor();
+      renderPreview();
+    });
+  });
+}
+
+function renderSaved() {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  const wrap = document.getElementById("savedList");
+  wrap.innerHTML = "";
+  saved.forEach((entry) => {
+    const btn = document.createElement("button");
+    btn.className = "pill";
+    btn.textContent = entry.invoiceNumber || "Invoice";
+    btn.onclick = () => {
+      invoice = entry;
+      syncInputs();
+      renderItemsEditor();
+      renderPreview();
+      setStatus(`Loaded saved invoice ${entry.invoiceNumber}.`);
+    };
+    wrap.appendChild(btn);
+  });
+  document.getElementById("savedWrap").style.display = saved.length ? "block" : "none";
+}
+
+function renderPreview() {
+  const subtotal = invoice.items.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.rate) || 0), 0);
+  const paid = Number(invoice.paidAmount) || 0;
+  const balance = Math.max(0, subtotal - paid);
+  const status = balance <= 0 && subtotal > 0 ? "Paid" : paid > 0 ? "Partially Paid" : "Unpaid";
+
+  document.getElementById("previewCompanyName").textContent = invoice.company.companyName || "";
+  document.getElementById("previewTagline").textContent = invoice.company.tagline || "";
+  document.getElementById("previewCompanyAddress").textContent = invoice.company.address || "";
+  document.getElementById("previewCompanyEmail").textContent = invoice.company.email || "";
+  document.getElementById("previewCompanyPhone").textContent = invoice.company.phone || "";
+  document.getElementById("previewCompanyReg").textContent = [invoice.company.mcNumber, invoice.company.dotNumber].filter(Boolean).join(" • ");
+  document.getElementById("previewVerse").textContent = invoice.company.verse || "";
+  document.getElementById("previewInvoiceNumber").textContent = invoice.invoiceNumber || "";
+  document.getElementById("previewInvoiceDate").textContent = invoice.invoiceDate || "—";
+  document.getElementById("previewDueDate").textContent = invoice.dueDate || "—";
+
+  document.getElementById("previewBillCompany").textContent = invoice.billTo.company || invoice.billTo.name || "Client Name";
+  document.getElementById("previewBillName").textContent = invoice.billTo.name || "";
+  document.getElementById("previewBillAddress").textContent = invoice.billTo.address || "";
+  document.getElementById("previewBillEmail").textContent = invoice.billTo.email || "";
+  document.getElementById("previewBillPhone").textContent = invoice.billTo.phone || "";
+
+  document.getElementById("previewLoadNumber").textContent = invoice.shipment.loadNumber || "—";
+  document.getElementById("previewPickupLocation").textContent = invoice.shipment.pickupLocation || "—";
+  document.getElementById("previewDeliveryLocation").textContent = invoice.shipment.deliveryLocation || "—";
+  document.getElementById("previewPickupDate").textContent = invoice.shipment.pickupDate || "—";
+  document.getElementById("previewDeliveryDate").textContent = invoice.shipment.deliveryDate || "—";
+
+  const tbody = document.getElementById("previewItems");
+  tbody.innerHTML = "";
+  invoice.items.forEach((item) => {
+    const tr = document.createElement("tr");
+    const amount = (Number(item.quantity) || 0) * (Number(item.rate) || 0);
+    tr.innerHTML = `
+      <td>${escapeHtml(item.description || "—")}</td>
+      <td class="num">${Number(item.quantity) || 0}</td>
+      <td class="num">${money(item.rate)}</td>
+      <td class="num"><strong>${money(amount)}</strong></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("previewNotes").textContent = invoice.notes || "—";
+  document.getElementById("previewImported").textContent = invoice.importedSourceText ? "Imported source preview:\n" + invoice.importedSourceText.slice(0, 1200) : "";
+  document.getElementById("previewTerms").textContent = [invoice.paymentTerms, invoice.paymentMethod ? `Method: ${invoice.paymentMethod}` : ""].filter(Boolean).join(" • ") || "—";
+  document.getElementById("previewSubtotal").textContent = money(subtotal);
+  document.getElementById("previewPaid").textContent = money(paid);
+  document.getElementById("previewBalance").textContent = money(balance);
+  document.getElementById("previewTotal").textContent = money(subtotal);
+  document.getElementById("previewStatus").textContent = status;
+
+  const hintRow = document.getElementById("hintRow");
+  if (invoice.importedTotalHint && Number(invoice.importedTotalHint) > 0) {
+    hintRow.style.display = "flex";
+    document.getElementById("previewHint").textContent = money(invoice.importedTotalHint);
+  } else {
+    hintRow.style.display = "none";
+  }
+}
+
+function addItem() {
+  invoice.items.push({ description: "", quantity: 1, rate: 0 });
+  renderItemsEditor();
+  renderPreview();
+}
+
+function removeItem(index) {
+  if (invoice.items.length === 1) return;
+  invoice.items.splice(index, 1);
+  renderItemsEditor();
+  renderPreview();
+}
+
+function saveInvoice() {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]").filter((x) => x.invoiceNumber !== invoice.invoiceNumber);
+  saved.unshift(JSON.parse(JSON.stringify(invoice)));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(saved.slice(0, 25)));
+  renderSaved();
+  setStatus(`Saved invoice ${invoice.invoiceNumber}.`);
+}
+
+function downloadData() {
+  const blob = new Blob([JSON.stringify(invoice, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(invoice.invoiceNumber || "invoice").replace(/[^a-zA-Z0-9-_]/g, "-")}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function downloadPdf() {
+  window.print();
+}
+
+function parseUploadedInvoiceText(text) {
+  const normalized = String(text || "").replace(/\r/g, "");
+  const invoiceNumber = normalized.match(/invoice\s*#\s*:?\s*([A-Z0-9-]+)/i)?.[1] || "Imported-Invoice";
+  const invoiceDateRaw = normalized.match(/date\s*:?\s*([0-9]{1,2}[/-][0-9]{1,2}[/-][0-9]{2,4})/i)?.[1] || new Date().toISOString().slice(0, 10);
+  const billToCompany = normalized.match(/bill to\s*:?\s*([^\n]+)/i)?.[1]?.trim() || "";
+  const deliverToCompany = normalized.match(/deliver to\s*:?\s*([^\n]+)/i)?.[1]?.trim() || "";
+  const address = normalized.match(/address\s*:?\s*([^\n]+)/i)?.[1]?.trim() || "";
+  const cityState = normalized.match(/city,?\s*state,?\s*zip\s*:?\s*([^\n]+)/i)?.[1]?.trim() || "";
+  const poMatches = [...normalized.matchAll(/(?:po\s*#?|po number)\s*:?\s*([0-9-]+)/gi)].map((m) => m[1]);
+  const rateMatches = [...normalized.matchAll(/\$\s*([0-9,]+(?:\.\d{2})?)/g)].map((m) => Number(m[1].replace(/,/g, "")));
+  const totalMatch = normalized.match(/total\s*:?\s*\$?\s*([0-9,]+(?:\.\d{2})?)/i);
+
+  const items = rateMatches.length
+    ? rateMatches.slice(0, totalMatch ? Math.max(0, rateMatches.length - 1) : rateMatches.length)
+        .map((rate, index) => ({ description: `Imported Charge ${index + 1}`, quantity: 1, rate }))
+    : [{ description: "", quantity: 1, rate: 0 }];
+
+  return {
+    invoiceNumber,
+    invoiceDate: invoiceDateRaw,
+    dueDate: "",
+    company: { ...defaultCompany },
+    billTo: { name: "", company: billToCompany, email: "", phone: "", address: [address, cityState].filter(Boolean).join(", ") },
+    shipment: { loadNumber: poMatches.join(" / "), pickupLocation: "", deliveryLocation: deliverToCompany, pickupDate: "", deliveryDate: "" },
+    items,
+    notes: poMatches.length ? `Imported PO numbers: ${poMatches.join(", ")}` : "Imported from uploaded invoice.",
+    paymentTerms: "",
+    paidAmount: 0,
+    paymentMethod: "",
+    importedSourceText: normalized.slice(0, 4000),
+    importedTotalHint: totalMatch ? Number(String(totalMatch[1]).replace(/,/g, "")) : 0
+  };
+}
+
+function handleUpload(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  if (file.name.toLowerCase().endsWith(".json")) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        invoice = JSON.parse(reader.result);
+        syncInputs();
+        renderItemsEditor();
+        renderPreview();
+        setStatus(`Imported data from ${file.name}.`);
+      } catch {
+        setStatus("That JSON file could not be read.");
+      }
+    };
+    reader.readAsText(file);
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const text = typeof reader.result === "string" ? reader.result : "";
+      invoice = parseUploadedInvoiceText(text);
+      syncInputs();
+      renderItemsEditor();
+      renderPreview();
+      setStatus(`Imported data from ${file.name}. Review the fields and totals.`);
+    } catch {
+      setStatus("Automatic import worked only partially. Review the fields manually.");
+    }
+  };
+  reader.readAsText(file);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+bindBasics();
+syncInputs();
+renderItemsEditor();
+renderPreview();
+renderSaved();
+</script>
+</body>
+</html>
